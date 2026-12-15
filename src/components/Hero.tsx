@@ -1,4 +1,4 @@
-import { BookOpen, LayoutGrid, Users } from "lucide-react"
+import { BookOpen, LayoutGrid, MonitorSmartphone, Users } from "lucide-react"
 import { fmtNum } from "@/lib/metrics"
 
 interface Props {
@@ -6,6 +6,7 @@ interface Props {
   totalWeeks: number
   inProgress: boolean
   students: number
+  platformStudents: number
   sections: number
   courses: number
   attendance: number
@@ -41,7 +42,7 @@ function Ring({ value }: { value: number }) {
   )
 }
 
-export function Hero({ week, totalWeeks, inProgress, students, sections, courses, attendance, startLabel }: Props) {
+export function Hero({ week, totalWeeks, inProgress, students, platformStudents, sections, courses, attendance, startLabel }: Props) {
   return (
     <section className="print-break relative overflow-hidden rounded-3xl bg-[#1d2347] text-white shadow-xl shadow-[#1d2347]/20">
       {/* decoration */}
@@ -93,7 +94,8 @@ export function Hero({ week, totalWeeks, inProgress, students, sections, courses
 
           <div className="mt-7 flex flex-wrap gap-3">
             {[
-              { icon: <Users />, value: fmtNum(students), label: "Students" },
+              { icon: <Users />, value: fmtNum(students), label: "Students in training" },
+              { icon: <MonitorSmartphone />, value: fmtNum(platformStudents), label: "Students on platform" },
               { icon: <LayoutGrid />, value: fmtNum(sections), label: "Sections" },
               { icon: <BookOpen />, value: fmtNum(courses), label: "Courses" },
             ].map((s) => (

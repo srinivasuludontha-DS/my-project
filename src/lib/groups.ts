@@ -90,12 +90,11 @@ export function overallRate(sessions: SessionAgg[]) {
   return pct(p, m)
 }
 
-/** Platform login status per group, for sections that are in training. */
+/** Platform login status per group, for every 2028/2029 student on the platform (whether or not their section is in training). */
 export function platformByGroup(data: DashboardData, level: Level, yop: Yop) {
-  const training = new Set(data.sessions.map((s) => s.s))
   const m = new Map<string, { students: number; active: number; never: number }>()
   for (const p of data.platform) {
-    if (!training.has(p.s) || !inYop(p.s, yop)) continue
+    if (!inYop(p.s, yop)) continue
     const k = groupOf(p.s, level)
     const g = m.get(k) ?? { students: 0, active: 0, never: 0 }
     g.students += p.enrolled
@@ -141,4 +140,9 @@ export function progressByGroup(data: DashboardData, sessions: SessionAgg[], lev
   return new Map(
     [...m].map(([k, g]) => [k, { courses: [...g.courses], weeksDone: g.done / g.n, weeksPlanned: g.planned / g.n, progress: g.progress / g.n }]),
   )
+}
+
+/** Group keys that have training classes. */
+export function trainingGroups(data: DashboardData, level: Level) {
+  return new Set(data.sessions.map((s) => groupOf(s.s, level)))
 }

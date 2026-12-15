@@ -1,14 +1,21 @@
-# 1. Remove everything except the Dockerfile and git history
-find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name 'Dockerfile' -exec rm -rf {} +
+# ---- build the dashboard ----
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
 
-# 2. Unzip the new code here (upload the zip into this folder first)
-unzip AU-Skilling-Dashboard.zip
-cp -r my-project/. .
-rm -rf my-project AU-Skilling-Dashboard.zip
-
-# 3. Check it builds, then push
-npm install
-npm run build
-git add -A
-git commit -m "New dashboard design with logos"
-git push
+# ---- run the dashboard server ----
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=5173
+ENV DATA_DIR=/app/storage
+COPY --from=build /app/dist ./dist
+COPY server ./server
+RUN mkdir -p /app/storage
+# Uploaded data lives here – mount persistent storage on this path so it survives redeploys
+VOLUME ["/app/storage"]
+EXPOSE 5173
+CMD ["node", "server/index.mjs"]

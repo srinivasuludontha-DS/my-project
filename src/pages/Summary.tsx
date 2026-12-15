@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Progress } from "@/components/ui/progress"
 import { Hero } from "@/components/Hero"
+import { Badge } from "@/components/ui/badge"
 import { CalendarCheck2, CalendarClock, MonitorCheck, BookOpenCheck } from "lucide-react"
 import { BandLegend, ChartTip, Delta, KpiTile, Rate, SeriesKey, YOP_HEX, axisProps } from "@/components/shared"
 
@@ -38,6 +39,8 @@ export default function Summary() {
         prev: byWeek(info.prevDone, ys),
         current: info.inProgress ? byWeek(info.current, ys) : NaN,
         platform: p ? pct(p.active, p.students) : NaN,
+        platStudents: p?.students ?? 0,
+        platActive: p?.active ?? 0,
         progress: prog.get(y)?.progress ?? NaN,
         weeksDone: prog.get(y)?.weeksDone ?? 0,
       }
@@ -59,13 +62,15 @@ export default function Summary() {
     const bStudents = studentCounts(data, "branch", yop)
     const bPlat = platformByGroup(data, "branch", yop)
     const bProg = progressByGroup(data, sessions, "branch")
-    const branches = sortKeys([...rates.keys()], "branch").map((k) => {
-      const r = rates.get(k)!
+    const branches = sortKeys([...new Set([...rates.keys(), ...bPlat.keys()])], "branch").map((k) => {
+      const r = rates.get(k) ?? new Map<number, number>()
       const p = bPlat.get(k)
       return {
         k,
         ...splitKey(k, "branch"),
         students: bStudents.get(k) ?? 0,
+        training: rates.has(k),
+        platStudents: p?.students ?? 0,
         last: info.lastDone ? r.get(info.lastDone) ?? NaN : NaN,
         prev: info.prevDone ? r.get(info.prevDone) ?? NaN : NaN,
         platform: p ? pct(p.active, p.students) : NaN,
@@ -86,6 +91,8 @@ export default function Summary() {
       current: info.inProgress ? byWeek(info.current) : NaN,
       platform: pct(platT.a, platT.s),
       platNot: platT.s - platT.a,
+      platStudents: platT.s,
+      platActive: platT.a,
       yearCards,
       chart,
       branches,
@@ -101,6 +108,7 @@ export default function Summary() {
         totalWeeks={10}
         inProgress={info.inProgress}
         students={v.totalStudents}
+        platformStudents={v.platStudents}
         sections={v.sections}
         courses={v.courses}
         attendance={v.overall}
@@ -127,7 +135,7 @@ export default function Summary() {
           label="Using the ByteXL platform"
           icon={<MonitorCheck />}
           value={fmtPct(v.platform, 0)}
-          sub={`Logged in during the last 30 days · ${fmtNum(v.platNot)} not yet`}
+          sub={`${fmtNum(v.platActive)} of ${fmtNum(v.platStudents)} students logged in (last 30 days)`}
           accent="var(--good)"
         />
         <KpiTile
@@ -153,7 +161,7 @@ export default function Summary() {
               </div>
               <div className="relative text-right">
                 <p className="text-2xl font-semibold tabular">{fmtNum(y.students)}</p>
-                <p className="text-xs opacity-90">students</p>
+                <p className="text-xs opacity-90">in training · {fmtNum(y.platStudents)} on platform</p>
               </div>
             </div>
             <CardContent className="grid grid-cols-2 gap-x-6 gap-y-4 pt-5">
@@ -163,7 +171,7 @@ export default function Summary() {
               ) : (
                 <Stat label={info.prevDone ? `Week ${info.prevDone}` : "Previous week"} value={<Rate value={y.prev} />} />
               )}
-              <Stat label="Using the platform" value={<span className="font-medium tabular">{fmtPct(y.platform, 0)}</span>} />
+              <Stat label="Using the platform" value={<span className="font-medium tabular">{fmtPct(y.platform, 0)}</span>} extra={<span className="text-xs text-muted-foreground tabular">{fmtNum(y.platActive)} of {fmtNum(y.platStudents)}</span>} />
               <Stat
                 label="Syllabus progress"
                 value={<span className="font-medium tabular">{Math.round(y.weeksDone * 10) / 10} of 10 weeks</span>}
@@ -211,7 +219,8 @@ export default function Summary() {
               <TableRow>
                 <TableHead>Year</TableHead>
                 <TableHead>Branch</TableHead>
-                <TableHead className="text-right">Students</TableHead>
+                <TableHead className="text-right">In training</TableHead>
+                <TableHead className="text-right">On platform</TableHead>
                 <TableHead>Attendance · {lastLabel}</TableHead>
                 <TableHead>Change from Week {info.prevDone ?? "—"}</TableHead>
                 <TableHead>Using platform</TableHead>
@@ -226,15 +235,24 @@ export default function Summary() {
                     {b.year}
                   </TableCell>
                   <TableCell className="font-medium">{b.branch}</TableCell>
-                  <TableCell className="text-right">{fmtNum(b.students)}</TableCell>
-                  <TableCell><Rate value={b.last} /></TableCell>
-                  <TableCell><Delta value={b.last - b.prev} /></TableCell>
+                  <TableCell className="text-right">{b.training ? fmtNum(b.students) : "—"}</TableCell>
+                  <TableCell className="text-right">{fmtNum(b.platStudents)}</TableCell>
+                  {b.training ? (
+                    <>
+                      <TableCell><Rate value={b.last} /></TableCell>
+                      <TableCell><Delta value={b.last - b.prev} /></TableCell>
+                    </>
+                  ) : (
+                    <TableCell colSpan={2}><Badge variant="muted">Platform only · no training classes</Badge></TableCell>
+                  )}
                   <TableCell className="tabular">{fmtPct(b.platform, 0)}</TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Progress value={b.progress} color={YOP_HEX[b.year]} className="w-20" />
-                      <span className="text-xs tabular">{fmtPct(b.progress, 0)}</span>
-                    </div>
+                    {b.training ? (
+                      <div className="flex items-center gap-2">
+                        <Progress value={b.progress} color={YOP_HEX[b.year]} className="w-20" />
+                        <span className="text-xs tabular">{fmtPct(b.progress, 0)}</span>
+                      </div>
+                    ) : <span className="text-xs text-muted-foreground">—</span>}
                   </TableCell>
                 </TableRow>
               ))}

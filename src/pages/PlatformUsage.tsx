@@ -3,7 +3,8 @@ import { Download, Search } from "lucide-react"
 import { useData, useStore } from "@/lib/store"
 import { download, fmtDate, fmtNum, fmtPct, pct, toCsv, unique } from "@/lib/metrics"
 import { sectionBranch } from "@/lib/process"
-import { LEVEL_LABEL, inYop, platformByGroup, sortKeys, type Level } from "@/lib/groups"
+import { LEVEL_LABEL, inYop, platformByGroup, sortKeys, trainingGroups, type Level } from "@/lib/groups"
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
@@ -25,21 +26,21 @@ export default function PlatformUsage() {
 
   const tot = [...all.values()].reduce((a, p) => ({ s: a.s + p.students, a: a.a + p.active, n: a.n + p.never }), { s: 0, a: 0, n: 0 })
 
-  const training = useMemo(() => new Set(data.sessions.map((s) => s.s)), [data])
+  const inTraining = useMemo(() => trainingGroups(data, level), [data, level])
   const needle = q.trim().toLowerCase()
   const notLogged = data.never
-    .filter((n) => training.has(n.s) && inYop(n.s, yop))
+    .filter((n) => inYop(n.s, yop))
     .filter((n) => !needle || `${n.n} ${n.r} ${n.s}`.toLowerCase().includes(needle))
 
   return (
     <div>
       <PageHeader
         title="Platform Usage"
-        description={<>Students who logged in to the ByteXL platform in the last 30 days. Updated on <b className="text-foreground">{data.platformAsOf ? fmtDate(data.platformAsOf, true) : "—"}</b>.</>}
+        description={<>All 2028 &amp; 2029 students on the ByteXL platform, including branches without training classes. Logins counted for the last 30 days, updated on <b>{data.platformAsOf ? fmtDate(data.platformAsOf, true) : "—"}</b>.</>}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <KpiTile label="Students" value={fmtNum(tot.s)} accent="var(--series-2028)" />
+        <KpiTile label="Students on the platform" value={fmtNum(tot.s)} sub="All branches of the selected batch" accent="var(--series-2028)" />
         <KpiTile label="Using the platform" value={fmtPct(pct(tot.a, tot.s), 0)} sub={`${fmtNum(tot.a)} students logged in`} accent="var(--good)" />
         <KpiTile label="Not logged in yet" value={fmtNum(tot.n)} sub="Need a reminder from their coordinator" accent="var(--critical)" />
       </div>
@@ -55,6 +56,7 @@ export default function PlatformUsage() {
               <TableHeader>
                 <TableRow>
                   <GroupHeads level={level} />
+                  {level !== "year" && <TableHead>Training classes</TableHead>}
                   <TableHead className="text-right">Students</TableHead>
                   <TableHead className="text-right">Logged in</TableHead>
                   <TableHead className="text-right">Not logged in</TableHead>
@@ -68,6 +70,9 @@ export default function PlatformUsage() {
                   return (
                     <TableRow key={k}>
                       <GroupCells k={k} level={level} />
+                      {level !== "year" && (
+                        <TableCell>{inTraining.has(k) ? <Badge variant="good">Yes</Badge> : <Badge variant="muted">Platform only</Badge>}</TableCell>
+                      )}
                       <TableCell className="text-right">{fmtNum(g.students)}</TableCell>
                       <TableCell className="text-right">{fmtNum(g.active)}</TableCell>
                       <TableCell className="text-right">{g.never ? <span className="font-semibold text-red-700">{g.never}</span> : 0}</TableCell>
